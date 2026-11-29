@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from 'jose'
+import { prisma } from './prisma.js'
 
 const SECRET = new TextEncoder().encode(
   process.env.JWT_SECRET || 'change-me-in-production-use-env-variable',
@@ -40,6 +41,16 @@ export async function verifyToken(request) {
   }
 
   return null
+}
+
+export async function requireAdmin(request) {
+  const payload = await verifyToken(request)
+  if (!payload) return null
+
+  // Re-check the role from the database instead of trusting the token,
+  // in case the role changed after the token was issued.
+  const user = await prisma.user.findUnique({ where: { id: payload.id } })
+  return user && user.role === 'ADMIN' ? user : null
 }
 
 export function buildAuthCookie(token) {

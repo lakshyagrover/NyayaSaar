@@ -130,13 +130,13 @@ function errorResponse(error) {
   const status = error.status || 500
 
   if (error.code === 'GROQ_DAILY_QUOTA') {
-    return { status: 429, code: 'GROQ_DAILY_QUOTA', message: 'Daily Groq token limit reached. Please try again tomorrow.' }
+    return { status: 429, code: 'GROQ_DAILY_QUOTA', message: 'Daily AI usage limit reached. Please try again tomorrow.' }
   }
   if (status === 429) {
-    return { status: 429, code: 'GROQ_RATE_LIMIT', message: 'Too many requests to Groq. Please wait a minute and try again.' }
+    return { status: 429, code: 'GROQ_RATE_LIMIT', message: 'Too many requests right now. Please wait a minute and try again.' }
   }
   if (status === 401 || status === 403) {
-    return { status: 401, code: 'GROQ_AUTH_ERROR', message: 'Groq API key is invalid. Check GROQ_API_KEY in next-backend/.env.' }
+    return { status: 401, code: 'GROQ_AUTH_ERROR', message: 'AI summarization is not configured correctly. Please contact the administrator.' }
   }
   if (status === 413) {
     return { status: 413, code: 'INPUT_TOO_LARGE', message: 'Part of the judgment was too large to process.' }

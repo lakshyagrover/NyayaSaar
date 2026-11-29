@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import api from '../services/api.js'
+import CitationList from '../components/CitationList.jsx'
 
 export default function AISummary() {
   const { id } = useParams()
@@ -87,6 +88,29 @@ export default function AISummary() {
     }
   }
 
+  const handleDownload = () => {
+    if (!summary) return
+    const lines = [
+      caseData?.title || 'Judgment Summary', caseData?.caseNumber || '', '',
+      '1. Case Overview', summary.caseOverview, '',
+      '2. Important Material Facts', summary.importantFacts, '',
+      '3. Legal Issues', summary.legalIssues, '',
+      "4. Petitioner's Arguments", summary.petitionerArguments, '',
+      "5. Respondent's Arguments", summary.respondentArguments, '',
+      "6. Court's Reasoning", summary.courtReasoning, '',
+      '7. Final Judgment & Operative Order', summary.finalDecision, '',
+      '8. Legal Principles / Ratio Decidendi', summary.legalPrinciples, '',
+      summary.disclaimer || '',
+    ]
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${caseData?.caseNumber || 'case'}-summary.txt`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   if (loading) {
     return (
       <div className="card text-center py-20">
@@ -123,7 +147,6 @@ export default function AISummary() {
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-2 flex-wrap">
-              <span className="status text-gray-500">Groq AI</span>
               <span className="text-xs text-gray-500">{caseData?.caseNumber}</span>
               {hasExtractedText ? (
                 <span className="status text-green-700">Extracted Text Available</span>
@@ -168,6 +191,14 @@ export default function AISummary() {
                 {generating ? 'Analyzing Judgment...' : '⚡ Generate AI Summary'}
               </button>
             )}
+            {summary && (
+              <button
+                onClick={handleDownload}
+                className="btn-secondary text-xs flex items-center gap-1.5"
+              >
+                ⬇️ Download Summary
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -200,7 +231,7 @@ export default function AISummary() {
                 {errorCode === 'NO_EXTRACTED_TEXT'
                   ? 'Digital Text Layer Missing (Scanned PDF)'
                   : errorCode === 'API_KEY_NOT_CONFIGURED'
-                  ? 'Groq API Key Required'
+                  ? 'AI Summary Unavailable'
                   : 'AI Summarization Notice'}
               </h3>
               <p className="mt-1 text-xs leading-relaxed">{error}</p>
@@ -214,12 +245,6 @@ export default function AISummary() {
                     Go to Case Details to inspect or enter judgment text →
                   </Link>
                 </div>
-              )}
-
-              {errorCode === 'API_KEY_NOT_CONFIGURED' && (
-                <p className="mt-2 text-xs font-mono bg-purple-100/70 p-2 rounded text-purple-800">
-                  Add GROQ_API_KEY=your_key to next-backend/.env and restart the backend server.
-                </p>
               )}
             </div>
             <button
@@ -255,8 +280,7 @@ export default function AISummary() {
                   'This summary is an AI-generated study aid designed for legal research and educational reference. It does not constitute formal legal advice.'}
               </p>
               <p className="text-[11px] text-primary-700 mt-1">
-                Model: <span className="font-mono font-medium">{summary.model || 'openai/gpt-oss-120b'}</span> • Generated on:{' '}
-                {summary.generatedAt ? new Date(summary.generatedAt).toLocaleString() : 'Just now'}
+                Generated on: {summary.generatedAt ? new Date(summary.generatedAt).toLocaleString() : 'Just now'}
               </p>
             </div>
           </div>
@@ -309,7 +333,7 @@ export default function AISummary() {
 
             <div className="card border-l-4 border-l-primary-700">
               <h2 className="font-semibold text-court-navy mb-2 flex items-center gap-2 text-base">
-                6. Court’s Findings & Legal Reasoning
+                6. Court's Findings & Legal Reasoning
               </h2>
               <div className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">
                 {summary.courtReasoning}
@@ -337,26 +361,11 @@ export default function AISummary() {
 
           <div className="card">
             <h2 className="font-semibold text-gray-900 mb-3 flex items-center gap-2 text-base">
-              Legal Citations & Precedents Identified ({citations.length})
+              📚 Legal Citations
+              <span className="text-sm font-normal text-gray-400">{citations.length}</span>
             </h2>
             {citations.length > 0 ? (
-              <div className="divide-y divide-gray-100">
-                {citations.map((c, index) => (
-                  <div key={c.id || index} className="py-2.5 flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-gray-900 font-mono">
-                        {c.citation}
-                      </p>
-                      {c.context && (
-                        <p className="text-xs text-gray-500 mt-0.5">{c.context}</p>
-                      )}
-                    </div>
-                    <span className={`${{ case_law: 'badge-case', case_name: 'badge-case', statute: 'badge-act', section: 'badge-section' }[c.type] || 'badge-gray'} shrink-0`}>
-                      {{ case_law: 'Case', case_name: 'Case', statute: 'Act', section: 'Section' }[c.type] || 'Citation'}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <CitationList citations={citations} />
             ) : (
               <p className="text-xs text-gray-500 italic">
                 No external precedent citations or statutory citations were flagged in this judgment text.

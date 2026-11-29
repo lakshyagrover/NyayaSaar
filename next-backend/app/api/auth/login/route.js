@@ -3,6 +3,8 @@ import bcrypt from 'bcryptjs'
 import { prisma } from '../../../../lib/prisma.js'
 import { signToken, buildAuthCookie } from '../../../../lib/auth.js'
 
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL?.toLowerCase().trim()
+
 export async function POST(request) {
   try {
     const body = await request.json()
@@ -34,6 +36,12 @@ export async function POST(request) {
         { message: 'Incorrect password. Please try again.' },
         { status: 401 },
       )
+    }
+
+    // Whoever registers with the email in ADMIN_EMAIL becomes an admin
+    // the next time they log in. No manual database edit needed.
+    if (ADMIN_EMAIL && user.email === ADMIN_EMAIL && user.role !== 'ADMIN') {
+      user.role = (await prisma.user.update({ where: { id: user.id }, data: { role: 'ADMIN' } })).role
     }
 
     const token = await signToken({ id: user.id, email: user.email, role: user.role })

@@ -8,6 +8,7 @@ const ICONS = {
   upload: 'M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2',
   hearings: 'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z',
   profile: 'M12 12a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0',
+  admin: 'M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z',
   logout: 'M15 17l5-5-5-5m5 5H9m4 9H6a2 2 0 01-2-2V5a2 2 0 012-2h7',
 }
 
@@ -33,6 +34,11 @@ export default function MainLayout({ children }) {
   const location         = useLocation()
   const navigate         = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(true)
+
+  const navItems =
+    user?.role === 'ADMIN'
+      ? [...NAV_ITEMS, { label: 'Admin', path: '/admin', icon: 'admin' }]
+      : NAV_ITEMS
 
   const handleLogout = async () => {
     await logout()
@@ -70,7 +76,7 @@ export default function MainLayout({ children }) {
         <div className="mx-5 h-px bg-gradient-to-r from-court-gold/40 to-transparent" />
 
         <nav className="flex-1 py-5 px-3 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map(({ label, path, icon }) => {
+          {navItems.map(({ label, path, icon }) => {
             const active = location.pathname === path || location.pathname.startsWith(path + '/')
             return (
               <Link

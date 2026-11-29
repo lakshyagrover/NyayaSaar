@@ -13,6 +13,7 @@ import SimilarJudgments from './pages/SimilarJudgments.jsx'
 import HearingCalendar from './pages/HearingCalendar.jsx'
 import Profile         from './pages/Profile.jsx'
 import NotFound        from './pages/NotFound.jsx'
+import Admin           from './pages/Admin.jsx'
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
             <Route path="/cases/:id/similar"      element={<SimilarJudgments />} />
             <Route path="/hearings"               element={<HearingCalendar />} />
             <Route path="/profile"                element={<Profile />} />
+            <Route path="/admin"                  element={<Admin />} />
           </Route>
 
           <Route path="/"  element={<Navigate to="/dashboard" replace />} />
