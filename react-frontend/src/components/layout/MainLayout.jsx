@@ -7,6 +7,7 @@ const ICONS = {
   cases: 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z',
   upload: 'M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2',
   hearings: 'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z',
+  menu: 'M4 6h16M4 12h16M4 18h16',
   profile: 'M12 12a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0',
   admin: 'M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z',
   logout: 'M15 17l5-5-5-5m5 5H9m4 9H6a2 2 0 01-2-2V5a2 2 0 012-2h7',
@@ -34,6 +35,7 @@ export default function MainLayout({ children }) {
   const location         = useLocation()
   const navigate         = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [mobileOpen, setMobileOpen]   = useState(false)
 
   const navItems =
     user?.role === 'ADMIN'
@@ -43,14 +45,24 @@ export default function MainLayout({ children }) {
   const handleLogout = async () => {
     await logout()
     navigate('/login')
+    setMobileOpen(false)
   }
 
   return (
     <div className="h-screen flex bg-court-cream overflow-hidden">
+      {mobileOpen && (
+        <div
+          onClick={() => setMobileOpen(false)}
+          className="fixed inset-0 z-40 bg-black/50 md:hidden"
+        />
+      )}
+
       <aside
         className={`${
           sidebarOpen ? 'w-64' : 'w-20'
-        } bg-court-navy text-white flex flex-col h-screen transition-all duration-300 ease-in-out shrink-0`}
+        } fixed md:static inset-y-0 left-0 z-50 bg-court-navy text-white flex flex-col h-screen transition-all duration-300 ease-in-out shrink-0 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        } md:translate-x-0`}
       >
         <div className={`flex items-center h-20 px-4 ${sidebarOpen ? 'justify-between' : 'justify-center'}`}>
           {sidebarOpen && (
@@ -82,6 +94,7 @@ export default function MainLayout({ children }) {
               <Link
                 key={path}
                 to={path}
+                onClick={() => setMobileOpen(false)}
                 title={sidebarOpen ? '' : label}
                 className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
                   sidebarOpen ? '' : 'justify-center'
@@ -141,7 +154,17 @@ export default function MainLayout({ children }) {
       </aside>
 
       <main className="flex-1 h-screen overflow-y-auto">
-        <div className="max-w-7xl mx-auto p-6">{children}</div>
+        <div className="md:hidden flex items-center gap-3 h-16 px-4 border-b border-gray-200 bg-white sticky top-0 z-30">
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="p-2 rounded-lg hover:bg-gray-100 text-court-navy"
+            aria-label="Open menu"
+          >
+            <Icon name="menu" className="w-6 h-6" />
+          </button>
+          <span className="font-serif text-base font-bold text-court-navy">NyayaSaar</span>
+        </div>
+        <div className="max-w-7xl mx-auto p-4 sm:p-6">{children}</div>
       </main>
     </div>
   )
