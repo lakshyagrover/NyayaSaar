@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { Link } from 'react-router-dom'
 import api from '../services/api.js'
+import bannerBg from '../assets/dashboard-banner.jpg'
 
 function greeting() {
   const h = new Date().getHours()
@@ -72,11 +73,17 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-2xl bg-court-navy text-white p-6 sm:p-8">
-        <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-primary-600/30" />
-        <div className="absolute right-24 -bottom-20 w-48 h-48 rounded-full bg-court-gold/10" />
+      <div className="relative overflow-hidden rounded-2xl bg-court-navy text-white p-7 sm:p-10">
+        <img
+          src={bannerBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-55 grayscale"
+          style={{ objectPosition: 'center 20%' }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-court-navy via-court-navy/85 to-court-navy/55" />
 
-        <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div>
             <p className="text-xs text-white/60">{today}</p>
             <h1 className="text-3xl sm:text-4xl font-bold mt-1">

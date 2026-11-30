@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
+import sidebarBg from '../../assets/courthouse-option-scales.png'
 
 const ICONS = {
   dashboard: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
@@ -59,12 +60,21 @@ export default function MainLayout({ children }) {
 
       <aside
         className={`${
-          sidebarOpen ? 'w-64' : 'w-20'
-        } fixed md:static inset-y-0 left-0 z-50 bg-court-navy text-white flex flex-col h-screen transition-all duration-300 ease-in-out shrink-0 ${
+          sidebarOpen ? 'w-72' : 'w-20'
+        } relative overflow-hidden fixed md:static inset-y-0 left-0 z-50 bg-court-navy text-white flex flex-col h-screen transition-all duration-300 ease-in-out shrink-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } md:translate-x-0`}
       >
-        <div className={`flex items-center h-20 px-4 ${sidebarOpen ? 'justify-between' : 'justify-center'}`}>
+        <img
+          src={sidebarBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-80 grayscale contrast-110"
+          style={{ objectPosition: 'center 15%' }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-court-navy/90 via-court-navy/45 to-court-navy/90" />
+
+        <div className={`relative z-10 flex items-center h-20 px-4 ${sidebarOpen ? 'justify-between' : 'justify-center'}`}>
           {sidebarOpen && (
             <Link to="/dashboard" className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-court-gold/15 border border-court-gold/40 flex items-center justify-center text-court-gold font-serif font-bold text-lg shrink-0">
@@ -85,9 +95,9 @@ export default function MainLayout({ children }) {
           </button>
         </div>
 
-        <div className="mx-5 h-px bg-gradient-to-r from-court-gold/40 to-transparent" />
+        <div className="relative z-10 mx-5 h-px bg-gradient-to-r from-court-gold/40 to-transparent" />
 
-        <nav className="flex-1 py-5 px-3 space-y-1 overflow-y-auto">
+        <nav className="relative z-10 flex-1 py-5 px-3 space-y-1 overflow-y-auto">
           {navItems.map(({ label, path, icon }) => {
             const active = location.pathname === path || location.pathname.startsWith(path + '/')
             return (
@@ -112,7 +122,7 @@ export default function MainLayout({ children }) {
           })}
         </nav>
 
-        <div className="p-3 border-t border-white/10">
+        <div className="relative z-10 p-3 border-t border-white/10">
           <div className={`flex items-center gap-2 p-2 rounded-xl ${sidebarOpen ? 'bg-white/5' : 'justify-center'}`}>
             <Link
               to="/profile"
