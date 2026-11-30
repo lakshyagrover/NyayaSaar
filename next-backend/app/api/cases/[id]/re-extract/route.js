@@ -4,6 +4,9 @@ const pdfParse = typeof pdfParseModule === 'function' ? pdfParseModule : (pdfPar
 import { verifyToken } from '../../../../../lib/auth.js'
 import { prisma } from '../../../../../lib/prisma.js'
 import { readFile } from '../../../../../lib/storage.js'
+import { ocrPdf } from '../../../../../lib/ocr.js'
+
+export const maxDuration = 60
 
 export async function POST(request, { params }) {
   try {
@@ -76,6 +79,25 @@ export async function POST(request, { params }) {
       console.warn('pdf-parse re-extraction warning:', parseErr.message)
       extractionStatus = 'OCR_PENDING'
       extractionMessage = `Text extraction failed: ${parseErr.message}. Marked for OCR.`
+    }
+
+    if (!hasExtractedText) {
+      try {
+        const ocrResult = await ocrPdf(buffer)
+        if (ocrResult.text.length > 0) {
+          extractedText = ocrResult.text
+          hasExtractedText = true
+          extractionStatus = 'OCR_EXTRACTED'
+          extractionMessage = `Scanned PDF detected. OCR read ${ocrResult.text.length.toLocaleString()} characters from ${ocrResult.pages} page(s)${ocrResult.truncated ? ' (only the first ' + ocrResult.pages + ' pages were scanned)' : ''}.`
+        } else {
+          extractionStatus = 'OCR_FAILED'
+          extractionMessage = 'OCR ran but could not read any text from this scanned PDF. The scan quality may be too low.'
+        }
+      } catch (ocrError) {
+        console.warn('OCR warning:', ocrError.message)
+        extractionStatus = 'OCR_FAILED'
+        extractionMessage = 'OCR failed on this scanned PDF. Please try a clearer scan or enter the text manually.'
+      }
     }
 
     const [updatedDoc, updatedCase] = await prisma.$transaction([
