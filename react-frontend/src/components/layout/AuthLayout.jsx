@@ -1,5 +1,26 @@
 import courthouseBg from '../../assets/courthouse-bg.jpg'
 
+// Two large, soft, blurred colour blobs in the site palette, confidently
+// placed in opposite corners -- the "aurora blob" look used by a lot of
+// modern SaaS product pages -- plus a fine paper grain on top so the panel
+// reads as printed paper rather than a flat screen.
+// Pure CSS + an inline SVG noise filter, no image file.
+const grainSvg =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">' +
+  '<filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" result="t"/>' +
+  '<feColorMatrix in="t" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0.1 0.1 0.1 0 0"/></filter>' +
+  '<rect width="100%" height="100%" filter="url(#n)"/></svg>'
+
+const blobBackground = {
+  backgroundColor: '#fcf8f9',
+  backgroundImage: [
+    `url("data:image/svg+xml,${encodeURIComponent(grainSvg)}")`,
+    'radial-gradient(circle 420px at 95% 5%, rgba(230,191,167,0.55), transparent 70%)',
+    'radial-gradient(circle 380px at 5% 98%, rgba(148,52,78,0.30), transparent 70%)',
+  ].join(', '),
+  backgroundSize: '300px 300px, auto, auto',
+}
+
 export default function AuthLayout({ children }) {
   return (
     <div className="min-h-screen grid lg:grid-cols-2 bg-court-cream">
@@ -33,8 +54,8 @@ export default function AuthLayout({ children }) {
         <p className="relative z-10 text-xs text-white/40">AI Court Judgment Summarizer for District Courts</p>
       </div>
 
-      <div className="flex items-center justify-center p-6 lg:p-12">
-        <div className="w-full max-w-sm">{children}</div>
+      <div className="relative overflow-hidden flex items-center justify-center p-6 lg:p-12" style={blobBackground}>
+        <div className="relative z-10 w-full max-w-sm">{children}</div>
       </div>
     </div>
   )
