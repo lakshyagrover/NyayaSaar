@@ -3,6 +3,11 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import sidebarBg from '../../assets/courthouse-option-scales.png'
 
+// Tried a few watermark/texture treatments for the main content area
+// (corner motifs, a repeating emblem tile, a fine grid texture) -- none
+// landed right, so this area is back to the plain court-cream background
+// with no added pattern.
+
 const ICONS = {
   dashboard: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
   cases: 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z',
@@ -61,7 +66,7 @@ export default function MainLayout({ children }) {
       <aside
         className={`${
           sidebarOpen ? 'w-72' : 'w-20'
-        } relative overflow-hidden fixed md:static inset-y-0 left-0 z-50 bg-court-navy text-white flex flex-col h-screen transition-all duration-300 ease-in-out shrink-0 ${
+        } overflow-hidden fixed md:relative inset-y-0 left-0 z-50 bg-court-navy text-white flex flex-col h-screen transition-all duration-300 ease-in-out shrink-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } md:translate-x-0`}
       >
