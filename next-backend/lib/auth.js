@@ -40,6 +40,11 @@ export async function verifyToken(request) {
     return verifyJWT(token)
   }
 
+  // Links opened in a new tab (e.g. View PDF) can't send a header, so they
+  // pass the same login token as ?token=... instead.
+  const queryToken = new URL(request.url).searchParams.get('token')
+  if (queryToken) return verifyJWT(queryToken)
+
   return null
 }
 

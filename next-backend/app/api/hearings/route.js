@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { verifyToken } from '../../../lib/auth.js'
 import { prisma } from '../../../lib/prisma.js'
+import { findClash, clashResponse } from '../../../lib/hearings.js'
 
 export async function GET(request) {
   try {
@@ -37,7 +38,7 @@ export async function POST(request) {
     if (!user) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 })
 
     const body = await request.json().catch(() => ({}))
-    const { caseId, date, time, location, notes } = body
+    const { caseId, date, time, location, notes, force } = body
 
     if (!caseId || !date) {
       return NextResponse.json({ message: 'caseId and date are required.' }, { status: 400 })
@@ -56,6 +57,13 @@ export async function POST(request) {
     const caseRecord = await prisma.case.findFirst({ where: { id: caseId, userId: user.id } })
     if (!caseRecord) {
       return NextResponse.json({ message: 'Case not found or you do not have permission.' }, { status: 404 })
+    }
+
+    // The warning doesn't block anything by itself -- the frontend re-sends
+    // with force: true once the user confirms they want to go ahead.
+    if (!force) {
+      const clash = await findClash(user.id, hearingDate, time || null)
+      if (clash) return clashResponse(clash, time)
     }
 
     const hearing = await prisma.hearing.create({

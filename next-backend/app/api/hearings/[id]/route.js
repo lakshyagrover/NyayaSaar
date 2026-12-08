@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { verifyToken } from '../../../../lib/auth.js'
 import { prisma } from '../../../../lib/prisma.js'
+import { findClash, clashResponse } from '../../../../lib/hearings.js'
 
 const STATUSES = ['SCHEDULED', 'COMPLETED', 'ADJOURNED', 'CANCELLED']
 
@@ -34,6 +35,15 @@ export async function PUT(request, { params }) {
       const status = String(body.status).toUpperCase()
       if (!STATUSES.includes(status)) return NextResponse.json({ message: 'Invalid status.' }, { status: 400 })
       data.status = status
+    }
+
+    // Only an edit of the date/time can create a clash -- a status-only
+    // change (the dropdown) never triggers the warning.
+    if (!body.force && (body.date || body.time !== undefined)) {
+      const newDate = data.date || hearing.date
+      const newTime = body.time !== undefined ? body.time || null : hearing.time
+      const clash = await findClash(user.id, newDate, newTime, hearing.id)
+      if (clash) return clashResponse(clash, newTime)
     }
 
     const updated = await prisma.hearing.update({

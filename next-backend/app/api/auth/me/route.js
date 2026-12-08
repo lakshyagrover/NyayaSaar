@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { verifyToken } from '../../../../lib/auth.js'
 import { prisma } from '../../../../lib/prisma.js'
+import { PROFILE_SELECT } from '../../../../lib/roles.js'
 
 export async function GET(request) {
   try {
@@ -12,12 +13,7 @@ export async function GET(request) {
     const user = await prisma.user.findUnique({
       where: { id: tokenPayload.id },
       select: {
-        id:        true,
-        name:      true,
-        email:     true,
-        role:      true,
-        createdAt: true,
-        updatedAt: true,
+        ...PROFILE_SELECT,
         _count: {
           select: {
             cases:    true,

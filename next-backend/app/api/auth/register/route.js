@@ -1,9 +1,31 @@
 import { NextResponse } from 'next/server'
+import crypto from 'crypto'
 import bcrypt from 'bcryptjs'
 import { prisma } from '../../../../lib/prisma.js'
-import { signToken, buildAuthCookie } from '../../../../lib/auth.js'
+import { ROLES } from '../../../../lib/roles.js'
+import { sendVerificationEmail } from '../../../../lib/email.js'
 
-const VALID_ROLES = ['JUDGE', 'ADVOCATE', 'COURT_STAFF', 'RESEARCHER', 'ADMIN']
+const VERIFICATION_TOKEN_TTL = 60 * 60 * 1000 // 1 hour
+
+// The verification link points at the React frontend's login page, not this
+// API -- FRONTEND_URL is already set for CORS, so the same value is reused.
+function frontendUrl() {
+  return (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '')
+}
+
+async function sendNewVerificationToken(user) {
+  // Clear any earlier unused tokens so an old email link stops working
+  // once a fresh one has been sent.
+  await prisma.verificationToken.deleteMany({ where: { userId: user.id } })
+
+  const token = crypto.randomBytes(32).toString('hex')
+  await prisma.verificationToken.create({
+    data: { token, userId: user.id, expiresAt: new Date(Date.now() + VERIFICATION_TOKEN_TTL) },
+  })
+
+  const link = `${frontendUrl()}/login?token=${token}&email=${encodeURIComponent(user.email)}`
+  await sendVerificationEmail({ to: user.email, name: user.name, link })
+}
 
 export async function POST(request) {
   try {
@@ -12,7 +34,7 @@ export async function POST(request) {
 
     if (!name || !email || !password) {
       return NextResponse.json(
-        { message: 'name, email, and password are required.' },
+        { message: 'Name, email and password are required.' },
         { status: 400 },
       )
     }
@@ -25,21 +47,33 @@ export async function POST(request) {
     }
 
     const normalizedEmail = email.toLowerCase().trim()
-    const assignedRole    = VALID_ROLES.includes(role?.toUpperCase())
-      ? role.toUpperCase()
-      : 'ADVOCATE'
+    let assignedRole = ROLES.includes(role) ? role : 'ADVOCATE'
 
-    const existing = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
-    })
+    const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase().trim()
+    if (adminEmail && normalizedEmail === adminEmail) assignedRole = 'ADMIN'
+
+    const hashedPassword = await bcrypt.hash(password, 12)
+
+    const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } })
     if (existing) {
+      // A never-verified account from an earlier, abandoned registration is
+      // not a real account yet -- let them register again and resend a link.
+      if (!existing.emailVerified) {
+        await prisma.user.update({
+          where: { id: existing.id },
+          data: { name: name.trim(), password: hashedPassword, role: assignedRole },
+        })
+        await sendNewVerificationToken(existing)
+        return NextResponse.json({
+          ok: true,
+          message: `We sent a verification link to ${normalizedEmail}. Open it and sign in with the password you just set to activate your account.`,
+        })
+      }
       return NextResponse.json(
         { message: 'An account with this email already exists.' },
         { status: 409 },
       )
     }
-
-    const hashedPassword = await bcrypt.hash(password, 12)
 
     const user = await prisma.user.create({
       data: {
@@ -47,25 +81,21 @@ export async function POST(request) {
         email: normalizedEmail,
         password: hashedPassword,
         role: assignedRole,
-      },
-      select: {
-        id:        true,
-        name:      true,
-        email:     true,
-        role:      true,
-        createdAt: true,
+        emailVerified: false,
       },
     })
 
-    const token = await signToken({ id: user.id, email: user.email, role: user.role })
+    await sendNewVerificationToken(user)
 
-    const response = NextResponse.json(
-      { message: 'Registration successful.', user, token },
+    // No session is created here -- the account only becomes usable after
+    // the user opens the email link and signs in with their password.
+    return NextResponse.json(
+      {
+        ok: true,
+        message: `We sent a verification link to ${normalizedEmail}. Open it and sign in with the password you just set to activate your account.`,
+      },
       { status: 201 },
     )
-    response.headers.set('Set-Cookie', buildAuthCookie(token))
-
-    return response
   } catch (error) {
     console.error('[POST /api/auth/register]', error)
     return NextResponse.json({ message: 'Internal server error.' }, { status: 500 })

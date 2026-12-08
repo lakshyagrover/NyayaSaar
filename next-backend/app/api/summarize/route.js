@@ -122,6 +122,7 @@ function formatSummary(record) {
     model: record.model || MODEL,
     generatedAt: record.generatedAt,
     updatedAt: record.updatedAt,
+    reviewed: record.reviewed,
   }
 }
 

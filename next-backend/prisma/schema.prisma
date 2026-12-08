@@ -14,14 +14,41 @@ model User {
   email     String   @unique
   password  String
   role      String   @default("ADVOCATE")
+  // Defaults to true so accounts that existed before email verification was
+  // added can still log in -- new registrations explicitly set it to false.
+  emailVerified   Boolean @default(true)
+  barNumber       String?
+  barCouncilState String?
+  courtName       String?
+  designation     String?
+  specialization  String?
+  institution     String?
+  languagesKnown  String?
+  phone           String?
+  officeAddress   String?
+  bio             String?
+  enrollmentYear  Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  cases    Case[]
-  hearings Hearing[]
+  cases              Case[]
+  hearings           Hearing[]
+  verificationTokens VerificationToken[]
 
   @@index([email])
   @@map("users")
+}
+
+model VerificationToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("verification_tokens")
 }
 
 model Case {
@@ -32,6 +59,7 @@ model Case {
   judgmentDate DateTime?
   caseType     String?
   status       String    @default("PENDING")
+  bookmarked   Boolean   @default(false)
 
   extractedText String?
 
@@ -89,6 +117,7 @@ model Summary {
   generatedAt DateTime @default(now())
   updatedAt   DateTime @updatedAt
   model       String   @default("gemini-1.5-flash")
+  reviewed    Boolean  @default(false)
 
   @@map("summaries")
 }
@@ -101,6 +130,7 @@ model Citation {
   citation String
   type     String?
   context  String?
+  bookmarked Boolean @default(false)
 
   createdAt DateTime @default(now())
 

@@ -16,6 +16,7 @@ export async function GET(request) {
         name: true,
         email: true,
         role: true,
+        emailVerified: true,
         createdAt: true,
         _count: {
           select: { cases: true, hearings: true },
@@ -32,6 +33,7 @@ export async function GET(request) {
       users,
       totals: {
         users: users.length,
+        pending: users.filter((u) => !u.emailVerified).length,
         cases: caseCount,
         summaries: summaryCount,
       },
