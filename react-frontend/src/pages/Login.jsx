@@ -1,29 +1,42 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState, useCallback } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import AuthLayout from '../components/layout/AuthLayout.jsx'
+import Toast from '../components/Toast.jsx'
 
 export default function Login() {
   const { login }     = useAuth()
   const navigate      = useNavigate()
-  const [form, setForm]       = useState({ email: '', password: '' })
-  const [error, setError]     = useState('')
-  const [notRegistered, setNotRegistered] = useState(false)
+  const [params]      = useSearchParams()
+
+  // Opened from the verification email: the link carries the token and the
+  // email, so the email is prefilled and the token is sent with the login.
+  const verifyToken = params.get('token') || ''
+  const [form, setForm]       = useState({ email: params.get('email') || '', password: '' })
+  const [error, setError]     = useState(null)
   const [loading, setLoading] = useState(false)
+  const [showLinkToast, setShowLinkToast] = useState(!!verifyToken)
+
+  const closeError = useCallback(() => setError(null), [])
+  const closeLinkToast = useCallback(() => setShowLinkToast(false), [])
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setError('')
-    setNotRegistered(false)
+    setError(null)
     setLoading(true)
     try {
-      await login(form.email, form.password)
-      navigate('/dashboard')
+      await login(form.email, form.password, verifyToken)
+      navigate('/dashboard?welcome=1')
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Please try again.')
-      setNotRegistered(err.response?.data?.code === 'USER_NOT_FOUND')
+      // A new object every time, so the toast shows again even when the
+      // same error repeats.
+      setError({
+        id: Date.now(),
+        text: err.response?.data?.message || 'Login failed. Please try again.',
+        code: err.response?.data?.code || null,
+      })
     } finally {
       setLoading(false)
     }
@@ -31,21 +44,29 @@ export default function Login() {
 
   return (
     <AuthLayout>
-      <div>
-          <h2 className="text-2xl font-bold text-court-navy mb-6">Sign in to your account</h2>
+      <Toast show={showLinkToast} onClose={closeLinkToast}>
+        <p className="font-semibold">Link verified ✓</p>
+        <p className="mt-0.5">Sign in with the password you set to activate your account.</p>
+      </Toast>
 
-          {error && (
-            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-              {error}
-              {notRegistered && (
-                <div className="mt-2">
-                  <Link to="/register" className="font-semibold underline">
-                    Create an account →
-                  </Link>
-                </div>
-              )}
-            </div>
-          )}
+      <Toast show={!!error} tone="error" onClose={closeError} key={error?.id || 'none'}>
+        <p>{error?.text}</p>
+        {error?.code === 'USER_NOT_FOUND' && (
+          <Link to="/register" className="mt-1 inline-block font-semibold underline">
+            Register →
+          </Link>
+        )}
+        {error?.code === 'EMAIL_NOT_VERIFIED' && (
+          <Link to="/register" className="mt-1 inline-block font-semibold underline">
+            Resend verification link →
+          </Link>
+        )}
+      </Toast>
+
+      <div>
+          <h2 className="text-2xl font-bold text-court-navy mb-6">
+            {verifyToken ? 'Activate your account' : 'Sign in to your account'}
+          </h2>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -54,6 +75,7 @@ export default function Login() {
                 id="email" name="email" type="email"
                 value={form.email} onChange={handleChange}
                 required autoComplete="email"
+                readOnly={!!verifyToken}
                 className="form-input"
                 placeholder="judge@districtcourt.gov.in"
               />
@@ -71,7 +93,7 @@ export default function Login() {
             </div>
 
             <button type="submit" disabled={loading} className="btn-primary w-full mt-2">
-              {loading ? 'Signing in...' : 'Sign in'}
+              {loading ? 'Signing in...' : verifyToken ? 'Verify & sign in' : 'Sign in'}
             </button>
           </form>
 

@@ -23,8 +23,10 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false))
   }, [token])
 
-  const login = useCallback(async (email, password) => {
-    const res = await api.post('/auth/login', { email, password })
+  // `verifyToken` comes from the email verification link -- passing it here
+  // is what activates a new account on its first sign-in.
+  const login = useCallback(async (email, password, verifyToken = '') => {
+    const res = await api.post('/auth/login', { email, password, token: verifyToken || undefined })
     const { token: jwt, user: userData } = res.data
     localStorage.setItem('token', jwt)
     setToken(jwt)
@@ -32,13 +34,11 @@ export function AuthProvider({ children }) {
     return userData
   }, [])
 
+  // Registering no longer signs the user in -- it only sends the
+  // verification email. The account is usable after they open the link.
   const register = useCallback(async (formData) => {
     const res = await api.post('/auth/register', formData)
-    const { token: jwt, user: userData } = res.data
-    localStorage.setItem('token', jwt)
-    setToken(jwt)
-    setUser(userData)
-    return userData
+    return res.data
   }, [])
 
   const logout = useCallback(async () => {
@@ -49,7 +49,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ user, loading, token, login, register, logout }}>
+    <AuthContext.Provider value={{ user, setUser, loading, token, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   )

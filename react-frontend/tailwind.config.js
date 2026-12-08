@@ -23,6 +23,9 @@ export default {
           navy:  '#2f1628',
           gold:  '#e6bfa7',
           cream: '#fcf8f9',
+          // Off-white for content cards/panels, so they sit naturally on the
+          // ivory+grain page background instead of a stark white block.
+          ivory: '#fffdf7',
         },
       },
       fontFamily: {

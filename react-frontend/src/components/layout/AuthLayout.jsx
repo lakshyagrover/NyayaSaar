@@ -1,23 +1,6 @@
 import courthouseBg from '../../assets/courthouse-bg.jpg'
 import ivoryStillLife from '../../assets/ivory-legal-stilllife.jpg'
-
-// A warm ivory backdrop for the empty side of the login form: a soft,
-// photographic still life (scales of justice, law books, a pen) anchored to
-// the bottom-right, faded into a plain ivory base toward the centre/left
-// where the form sits, plus faint corner leaf doodles, a faint shield
-// watermark, and a very light paper grain.
-const grainSvg =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">' +
-  '<filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" result="t"/>' +
-  '<feColorMatrix in="t" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0.025 0.025 0.025 0 0"/></filter>' +
-  '<rect width="100%" height="100%" filter="url(#n)"/></svg>'
-
-const panelBaseBackground = {
-  backgroundColor: '#fdf9f0',
-  backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(grainSvg)}")`,
-  backgroundSize: '300px 300px',
-  backgroundRepeat: 'repeat',
-}
+import { pageGrainBackground } from '../../lib/pageBackground.js'
 
 // The photo is its own layer (not a CSS background) so a mask can fade it
 // left-to-right independently of the grain/colour underneath it -- this is
@@ -109,7 +92,7 @@ export default function AuthLayout({ children }) {
         <p className="relative z-10 text-xs text-white/40">AI Court Judgment Summarizer for District Courts</p>
       </div>
 
-      <div className="relative overflow-hidden flex items-center justify-center p-6 lg:p-12" style={panelBaseBackground}>
+      <div className="relative overflow-hidden flex items-center justify-center p-6 lg:p-12" style={pageGrainBackground}>
         <img
           src={ivoryStillLife}
           alt=""

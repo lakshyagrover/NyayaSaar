@@ -1,3 +1,5 @@
+import BookmarkButton from './BookmarkButton.jsx'
+
 const GROUPS = [
   { label: 'Cases Cited', types: ['case_law', 'case_name'], box: 'badge-case', tag: 'Case' },
   { label: 'Acts & Statutes', types: ['statute'], box: 'badge-act', tag: 'Act' },
@@ -20,7 +22,17 @@ export default function CitationList({ citations }) {
               {items.map((c, idx) => (
                 <div key={c.id || idx} className="py-2">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm font-semibold text-gray-900 break-words">{c.citation}</p>
+                    <div className="flex items-start gap-2 min-w-0">
+                      {c.id && (
+                        <BookmarkButton
+                          url={`/bookmarks/citation/${c.id}`}
+                          bookmarked={c.bookmarked}
+                          size="text-sm"
+                          label="this citation"
+                        />
+                      )}
+                      <p className="text-sm font-semibold text-gray-900 break-words">{c.citation}</p>
+                    </div>
                     <span className={`${group.box} shrink-0`}>{group.tag}</span>
                   </div>
                   {c.context && (

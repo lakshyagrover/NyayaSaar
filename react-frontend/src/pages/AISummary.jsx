@@ -14,6 +14,7 @@ export default function AISummary() {
   const [error, setError] = useState(null)
   const [errorCode, setErrorCode] = useState(null)
   const [successMsg, setSuccessMsg] = useState(null)
+  const [reviewSaving, setReviewSaving] = useState(false)
 
   const loadCaseAndSummary = useCallback(async () => {
     setLoading(true)
@@ -54,6 +55,22 @@ export default function AISummary() {
   useEffect(() => {
     loadCaseAndSummary()
   }, [loadCaseAndSummary])
+
+  // Lets the user mark a summary as checked against the judgment. Flips
+  // straight away and flips back only if saving fails.
+  const toggleReviewed = async () => {
+    if (!summary || reviewSaving) return
+    const next = !summary.reviewed
+    setSummary((prev) => ({ ...prev, reviewed: next }))
+    setReviewSaving(true)
+    try {
+      await api.post('/summarize/reviewed', { caseId: id })
+    } catch {
+      setSummary((prev) => ({ ...prev, reviewed: !next }))
+    } finally {
+      setReviewSaving(false)
+    }
+  }
 
   const handleGenerate = async (force = false) => {
     setGenerating(true)
@@ -272,8 +289,8 @@ export default function AISummary() {
 
       {summary ? (
         <div className="space-y-6">
-          <div className="bg-primary-50 border border-primary-100 rounded-xl p-4 text-xs text-primary-900 flex items-start gap-3">
-            <div>
+          <div className="bg-primary-50 border border-primary-100 rounded-xl p-4 text-xs text-primary-900 flex flex-col sm:flex-row sm:items-start gap-3">
+            <div className="flex-1">
               <p className="font-semibold">Legal Study Aid & Research Disclaimer</p>
               <p className="mt-0.5 text-primary-800 leading-relaxed">
                 {summary.disclaimer ||
@@ -283,6 +300,17 @@ export default function AISummary() {
                 Generated on: {summary.generatedAt ? new Date(summary.generatedAt).toLocaleString() : 'Just now'}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={toggleReviewed}
+              className={`shrink-0 self-start inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                summary.reviewed
+                  ? 'bg-green-50 text-green-800 border-green-200'
+                  : 'bg-court-ivory text-primary-800 border-primary-200 hover:bg-primary-100'
+              }`}
+            >
+              {summary.reviewed ? '✓ Reviewed' : 'Mark as Reviewed'}
+            </button>
           </div>
 
           <div className="grid grid-cols-1 gap-5">

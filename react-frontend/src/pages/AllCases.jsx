@@ -1,6 +1,10 @@
-import { useState, useEffect, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import api from '../services/api.js'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
+import BookmarkButton from '../components/BookmarkButton.jsx'
+
+const UNDO_SECONDS = 5
 
 const STATUS_BADGE = {
   PENDING:    'badge-yellow',
@@ -10,6 +14,7 @@ const STATUS_BADGE = {
 }
 
 export default function AllCases() {
+  const [searchParams] = useSearchParams()
   const [cases, setCases]           = useState([])
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState(null)
@@ -46,22 +51,55 @@ export default function AllCases() {
     fetchCases()
   }, [fetchCases])
 
-  const handleDelete = async (id, caseNumber) => {
-    if (!window.confirm(`Are you sure you want to delete case "${caseNumber}"? This cannot be undone.`)) {
-      return
-    }
+  // Delete with a short undo window: the card disappears right away, but the
+  // DELETE request only goes out after UNDO_SECONDS. Undo just cancels the
+  // timer, so nothing has touched the database yet.
+  const [confirmCase, setConfirmCase] = useState(null)
+  const [pendingDeleteIds, setPendingDeleteIds] = useState([])
+  const deleteTimers = useRef({})
 
+  useEffect(() => {
+    const timers = deleteTimers.current
+    return () => Object.values(timers).forEach(clearTimeout)
+  }, [])
+
+  // Success/error banners clear themselves after 5 seconds.
+  useEffect(() => {
+    if (!feedback) return
+    const t = setTimeout(() => setFeedback(null), 5000)
+    return () => clearTimeout(t)
+  }, [feedback])
+
+  const finalizeDelete = async (id, caseNumber) => {
+    delete deleteTimers.current[id]
     try {
       await api.delete(`/cases/${id}`)
       setCases((prev) => prev.filter((c) => c.id !== id))
-      setFeedback({ type: 'success', text: `Case "${caseNumber}" deleted successfully.` })
     } catch (err) {
       console.error('Failed to delete case:', err)
       setFeedback({
         type: 'error',
-        text: err.response?.data?.message || 'Failed to delete case.',
+        text: err.response?.data?.message || `Failed to delete case "${caseNumber}".`,
       })
+    } finally {
+      setPendingDeleteIds((prev) => prev.filter((x) => x !== id))
     }
+  }
+
+  const handleDelete = () => {
+    if (!confirmCase) return
+    const { id, caseNumber } = confirmCase
+    setConfirmCase(null)
+    setPendingDeleteIds((prev) => [...prev, id])
+    deleteTimers.current[id] = setTimeout(() => finalizeDelete(id, caseNumber), UNDO_SECONDS * 1000)
+    setFeedback({ type: 'success', text: `Case "${caseNumber}" deleted.`, undoId: id })
+  }
+
+  const undoDelete = (id) => {
+    clearTimeout(deleteTimers.current[id])
+    delete deleteTimers.current[id]
+    setPendingDeleteIds((prev) => prev.filter((x) => x !== id))
+    setFeedback({ type: 'success', text: 'Delete undone.' })
   }
 
   const handleCreateSubmit = async (e) => {
@@ -93,10 +131,12 @@ export default function AllCases() {
     }
   }
 
-  const [typeFilter, setTypeFilter] = useState('ALL')
-  const types = ['ALL', ...new Set(cases.map((c) => c.caseType || 'Other'))]
+  // Clicking a category on the dashboard opens /cases?type=Civil etc.
+  const [typeFilter, setTypeFilter] = useState(() => searchParams.get('type') || 'ALL')
+  const visibleCases = cases.filter((c) => !pendingDeleteIds.includes(c.id))
+  const types = ['ALL', ...new Set([...cases.map((c) => c.caseType || 'Other'), ...(typeFilter !== 'ALL' ? [typeFilter] : [])])]
 
-  const filteredCases = cases.filter((c) => {
+  const filteredCases = visibleCases.filter((c) => {
     const q = search.toLowerCase()
     const matchesSearch =
       c.title?.toLowerCase().includes(q) ||
@@ -106,14 +146,15 @@ export default function AllCases() {
     const matchesStatus =
       statusFilter === 'ALL' ||
       (statusFilter === 'SUMMARIZED' && c.summary) ||
-      (statusFilter === 'PENDING' && !c.summary)
+      (statusFilter === 'PENDING' && !c.summary) ||
+      (statusFilter === 'BOOKMARKED' && c.bookmarked)
 
     const matchesType = typeFilter === 'ALL' || (c.caseType || 'Other') === typeFilter
 
     return matchesSearch && matchesStatus && matchesType
   })
 
-  const summarizedCount = cases.filter((c) => c.summary).length
+  const summarizedCount = visibleCases.filter((c) => c.summary).length
 
   return (
     <div className="space-y-6">
@@ -121,7 +162,7 @@ export default function AllCases() {
         <div>
           <h1 className="text-3xl font-bold text-court-navy">All Cases</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {cases.length} case(s) · {summarizedCount} summarized · {cases.length - summarizedCount} pending
+            {visibleCases.length} case(s) · {summarizedCount} summarized · {visibleCases.length - summarizedCount} pending
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -149,7 +190,17 @@ export default function AllCases() {
           }`}
         >
           <span>{feedback.text}</span>
-          <button onClick={() => setFeedback(null)} className="font-bold ml-4 hover:opacity-75">✕</button>
+          <div className="flex items-center gap-3 ml-4 shrink-0">
+            {feedback.undoId && (
+              <button
+                onClick={() => undoDelete(feedback.undoId)}
+                className="font-semibold underline hover:opacity-75"
+              >
+                Undo
+              </button>
+            )}
+            <button onClick={() => setFeedback(null)} className="font-bold hover:opacity-75">✕</button>
+          </div>
         </div>
       )}
 
@@ -169,6 +220,7 @@ export default function AllCases() {
             ['ALL', 'All'],
             ['SUMMARIZED', 'Summarized'],
             ['PENDING', 'Pending'],
+            ['BOOKMARKED', '★ Bookmarked'],
           ].map(([key, label]) => (
             <button
               key={key}
@@ -210,7 +262,7 @@ export default function AllCases() {
         </div>
       )}
 
-      {!loading && !error && cases.length === 0 && (
+      {!loading && !error && visibleCases.length === 0 && (
         <div className="card flex items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-court-navy">No cases yet</h2>
@@ -220,7 +272,7 @@ export default function AllCases() {
         </div>
       )}
 
-      {!loading && !error && cases.length > 0 && filteredCases.length === 0 && (
+      {!loading && !error && visibleCases.length > 0 && filteredCases.length === 0 && (
         <div className="card flex items-center justify-between gap-4">
           <p className="font-medium text-gray-700">No cases match your search</p>
           <button
@@ -252,7 +304,8 @@ export default function AllCases() {
                   <div className="w-11 h-11 rounded-xl bg-primary-100 text-primary-800 flex items-center justify-center font-bold font-serif text-lg shrink-0">
                     {c.title?.[0]?.toUpperCase() || '?'}
                   </div>
-                  <div className="flex flex-wrap justify-end gap-1.5">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    <BookmarkButton url={`/bookmarks/case/${c.id}`} bookmarked={c.bookmarked} />
                     <span className="text-xs text-gray-500">{c.caseType || 'Other'}</span>
                     <span className={`status ${c.summary ? 'text-primary-700' : 'text-amber-600'}`}>
                       {c.summary ? 'Summarized' : 'Pending'}
@@ -285,7 +338,7 @@ export default function AllCases() {
                     {c.summary ? '📜 Summary' : '⚡ Summarize'}
                   </Link>
                   <button
-                    onClick={() => handleDelete(c.id, c.caseNumber)}
+                    onClick={() => setConfirmCase(c)}
                     className="text-xs text-red-600 hover:bg-red-50 px-2 py-1.5 rounded-lg"
                     title="Delete case"
                   >
@@ -300,13 +353,13 @@ export default function AllCases() {
 
       {!loading && !error && filteredCases.length > 0 && (
         <p className="text-xs text-gray-500 text-center">
-          Showing {filteredCases.length} of {cases.length} cases
+          Showing {filteredCases.length} of {visibleCases.length} cases
         </p>
       )}
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 relative">
+          <div className="bg-court-ivory rounded-xl shadow-xl max-w-lg w-full p-6 relative">
             <div className="flex items-center justify-between pb-3 border-b border-gray-200">
               <h2 className="text-lg font-bold text-court-navy">Add New Case</h2>
               <button
@@ -410,6 +463,14 @@ export default function AllCases() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!confirmCase}
+        title="Delete this case?"
+        message={`Case "${confirmCase?.caseNumber}" and its summary, citations and hearings will be removed. You'll have ${UNDO_SECONDS} seconds to undo.`}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmCase(null)}
+      />
     </div>
   )
 }

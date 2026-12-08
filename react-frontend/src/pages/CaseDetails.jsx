@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import api from '../services/api.js'
 import CitationList from '../components/CitationList.jsx'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
+import BookmarkButton from '../components/BookmarkButton.jsx'
 
 const STATUS_BADGE = {
   PENDING:    'badge-yellow',
@@ -21,6 +23,8 @@ export default function CaseDetails() {
 
   const [showEdit, setShowEdit]       = useState(false)
   const [saving, setSaving]           = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting]       = useState(false)
   const [reExtracting, setReExtracting]   = useState(false)
   const [citations, setCitations]         = useState(null)
   const [citLoading, setCitLoading]       = useState(false)
@@ -104,23 +108,19 @@ export default function CaseDetails() {
   }
 
   const handleDelete = async () => {
-    if (
-      !window.confirm(
-        `Are you sure you want to delete case "${caseData?.caseNumber}"? All linked records will be permanently removed.`,
-      )
-    ) {
-      return
-    }
-
+    setDeleting(true)
     try {
       await api.delete(`/cases/${id}`)
       navigate('/cases', { replace: true })
     } catch (err) {
       console.error('Failed to delete case:', err)
+      setConfirmDelete(false)
       setFeedback({
         type: 'error',
         text: err.response?.data?.message || 'Failed to delete case.',
       })
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -220,6 +220,15 @@ export default function CaseDetails() {
 
   const primaryDocument = caseData.documents?.[0] || null
 
+  // A new tab doesn't send the Authorization header axios adds, so the
+  // login token goes in the query string. The base URL comes from the same
+  // config as every other API call -- it used to be hardcoded to localhost,
+  // which broke this link on the deployed site.
+  const authToken = localStorage.getItem('token') || ''
+  const pdfLink = primaryDocument
+    ? `${api.defaults.baseURL}/documents/${primaryDocument.id}?token=` + encodeURIComponent(authToken)
+    : null
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -236,7 +245,7 @@ export default function CaseDetails() {
           <button onClick={() => setShowEdit(true)} className="btn-secondary text-xs">
             ✏️ Edit Case
           </button>
-          <button onClick={handleDelete} className="btn-danger text-xs">
+          <button onClick={() => setConfirmDelete(true)} className="btn-danger text-xs">
             🗑️ Delete
           </button>
         </div>
@@ -284,9 +293,12 @@ export default function CaseDetails() {
                 <span className="status text-primary-700">AI Summary Ready</span>
               ) : null}
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 font-serif">
-              {caseData.title}
-            </h1>
+            <div className="flex items-start gap-2">
+              <h1 className="text-2xl font-bold text-gray-900 font-serif">
+                {caseData.title}
+              </h1>
+              <BookmarkButton url={`/bookmarks/case/${caseData.id}`} bookmarked={caseData.bookmarked} size="text-2xl" />
+            </div>
             <p className="text-sm text-gray-500 mt-1">
               {caseData.court || 'Court not specified'}
             </p>
@@ -389,7 +401,7 @@ export default function CaseDetails() {
               {reExtracting ? 'Extracting...' : '🔄 Re-extract Digital Text'}
             </button>
             <a
-              href={`http://localhost:3000/api/documents/${primaryDocument.id}`}
+              href={pdfLink}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-secondary text-xs"
@@ -509,7 +521,7 @@ export default function CaseDetails() {
 
       {showEdit && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-xl w-full p-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-court-ivory rounded-xl shadow-xl max-w-xl w-full p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-gray-200">
               <h2 className="text-lg font-bold text-gray-900">Edit Case Details</h2>
               <button
@@ -617,6 +629,15 @@ export default function CaseDetails() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete this case?"
+        message={`Case "${caseData.caseNumber}" and all its linked records (summary, citations, hearings) will be permanently removed.`}
+        pending={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   )
 }

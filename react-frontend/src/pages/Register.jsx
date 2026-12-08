@@ -1,26 +1,32 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import AuthLayout from '../components/layout/AuthLayout.jsx'
+import Toast from '../components/Toast.jsx'
+import { ROLES, roleMeta } from '../lib/roles.js'
 
-const ROLES = ['Judge', 'Advocate', 'Court Staff', 'Researcher']
+const emptyForm = { name: '', email: '', password: '', role: 'ADVOCATE' }
 
 export default function Register() {
   const { register } = useAuth()
-  const navigate     = useNavigate()
-  const [form, setForm]       = useState({ name: '', email: '', password: '', role: 'Advocate' })
+  const [form, setForm]       = useState(emptyForm)
   const [error, setError]     = useState('')
+  const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const closeSuccess = useCallback(() => setSuccess(''), [])
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    setSuccess('')
     setLoading(true)
     try {
-      await register(form)
-      navigate('/dashboard')
+      const data = await register(form)
+      setSuccess(data.message || 'Check your inbox for the verification link.')
+      setForm(emptyForm)
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed. Please try again.')
     } finally {
@@ -30,6 +36,11 @@ export default function Register() {
 
   return (
     <AuthLayout>
+      <Toast show={!!success} onClose={closeSuccess}>
+        <p className="font-semibold">Check your email ✉️</p>
+        <p className="mt-0.5">{success}</p>
+      </Toast>
+
       <div>
           <h2 className="text-2xl font-bold text-court-navy mb-6">Register</h2>
 
@@ -61,7 +72,9 @@ export default function Register() {
             <div>
               <label htmlFor="role" className="form-label">Role</label>
               <select id="role" name="role" value={form.role} onChange={handleChange} className="form-input">
-                {ROLES.map(r => <option key={r}>{r}</option>)}
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>{roleMeta(r).label}</option>
+                ))}
               </select>
             </div>
 

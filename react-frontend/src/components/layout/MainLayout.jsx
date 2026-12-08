@@ -1,12 +1,9 @@
-import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useCallback } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import sidebarBg from '../../assets/courthouse-option-scales.png'
-
-// Tried a few watermark/texture treatments for the main content area
-// (corner motifs, a repeating emblem tile, a fine grid texture) -- none
-// landed right, so this area is back to the plain court-cream background
-// with no added pattern.
+import Toast from '../Toast.jsx'
+import { pageGrainBackground } from '../../lib/pageBackground.js'
 
 const ICONS = {
   dashboard: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
@@ -42,6 +39,21 @@ export default function MainLayout({ children }) {
   const navigate         = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [mobileOpen, setMobileOpen]   = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [showWelcome, setShowWelcome] = useState(false)
+
+  // Right after login the URL carries ?welcome=1 -- show the toast once and
+  // strip the param, so a refresh doesn't show it again.
+  useEffect(() => {
+    if (searchParams.get('welcome') === '1') {
+      setShowWelcome(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete('welcome')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
+
+  const closeWelcome = useCallback(() => setShowWelcome(false), [])
 
   const navItems =
     user?.role === 'ADMIN'
@@ -55,7 +67,11 @@ export default function MainLayout({ children }) {
   }
 
   return (
-    <div className="h-screen flex bg-court-cream overflow-hidden">
+    <div className="h-screen flex overflow-hidden" style={pageGrainBackground}>
+      <Toast show={showWelcome} onClose={closeWelcome}>
+        Welcome back, <span className="font-semibold">{user?.name?.split(' ')[0]}</span> 👋
+      </Toast>
+
       {mobileOpen && (
         <div
           onClick={() => setMobileOpen(false)}
@@ -93,10 +109,17 @@ export default function MainLayout({ children }) {
           )}
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-1.5 rounded-lg hover:bg-white/10 transition-colors shrink-0"
+            className="hidden md:inline-flex p-1.5 rounded-lg hover:bg-white/10 transition-colors shrink-0"
             aria-label="Toggle sidebar"
           >
             {sidebarOpen ? '◀' : '▶'}
+          </button>
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="md:hidden p-1.5 rounded-lg hover:bg-white/10 transition-colors shrink-0"
+            aria-label="Close menu"
+          >
+            ◀
           </button>
         </div>
 
@@ -169,7 +192,7 @@ export default function MainLayout({ children }) {
       </aside>
 
       <main className="flex-1 h-screen overflow-y-auto">
-        <div className="md:hidden flex items-center gap-3 h-16 px-4 border-b border-gray-200 bg-white sticky top-0 z-30">
+        <div className="md:hidden flex items-center gap-3 h-16 px-4 border-b border-gray-200 bg-court-ivory sticky top-0 z-30">
           <button
             onClick={() => setMobileOpen(true)}
             className="p-2 rounded-lg hover:bg-gray-100 text-court-navy"

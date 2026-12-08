@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../services/api.js'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
 
 const STATUS_STYLE = {
   SCHEDULED: 'bg-primary-50 text-primary-800 border-primary-200',
@@ -10,6 +11,11 @@ const STATUS_STYLE = {
 }
 
 const emptyForm = { caseId: '', date: '', time: '', location: '', notes: '' }
+
+// Upcoming/Past lists start with one hearing visible; "Show more" reveals
+// PAGE_SIZE more each click.
+const INITIAL_COUNT = 1
+const PAGE_SIZE = 5
 
 export default function HearingCalendar() {
   const [hearings, setHearings] = useState([])
@@ -26,6 +32,11 @@ export default function HearingCalendar() {
     return new Date(d.getFullYear(), d.getMonth(), 1)
   })
   const [selectedDay, setSelectedDay] = useState(null)
+  const [upcomingCount, setUpcomingCount] = useState(INITIAL_COUNT)
+  const [pastCount, setPastCount] = useState(INITIAL_COUNT)
+  const [deleteId, setDeleteId] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const [conflict, setConflict] = useState(null)
 
   const loadData = async () => {
     setLoading(true)
@@ -49,6 +60,34 @@ export default function HearingCalendar() {
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
+  const saveHearing = async (force = false) => {
+    setSaving(true)
+    try {
+      const payload = { ...form, force }
+      if (editingId) {
+        await api.put(`/hearings/${editingId}`, payload)
+      } else {
+        await api.post('/hearings', payload)
+      }
+      setConflict(null)
+      setForm(emptyForm)
+      setEditingId(null)
+      setShowForm(false)
+      loadData()
+    } catch (err) {
+      // Same date + same time as another of your hearings: ask first, then
+      // re-send with force so it's saved anyway.
+      if (err.response?.data?.conflict) {
+        setConflict(err.response.data.message)
+      } else {
+        setConflict(null)
+        setError(err.response?.data?.message || 'Failed to schedule hearing.')
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
@@ -56,22 +95,7 @@ export default function HearingCalendar() {
       setError('Please select a case and a date.')
       return
     }
-    setSaving(true)
-    try {
-      if (editingId) {
-        await api.put(`/hearings/${editingId}`, form)
-      } else {
-        await api.post('/hearings', form)
-      }
-      setForm(emptyForm)
-      setEditingId(null)
-      setShowForm(false)
-      loadData()
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to schedule hearing.')
-    } finally {
-      setSaving(false)
-    }
+    saveHearing(false)
   }
 
   const changeStatus = async (id, status) => {
@@ -83,13 +107,17 @@ export default function HearingCalendar() {
     }
   }
 
-  const deleteHearing = async (id) => {
-    if (!window.confirm('Delete this hearing?')) return
+  const deleteHearing = async () => {
+    if (!deleteId) return
+    setDeleting(true)
     try {
-      await api.delete(`/hearings/${id}`)
+      await api.delete(`/hearings/${deleteId}`)
       loadData()
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to delete hearing.')
+    } finally {
+      setDeleting(false)
+      setDeleteId(null)
     }
   }
 
@@ -151,6 +179,25 @@ export default function HearingCalendar() {
     setTimeout(() => document.getElementById('hearing-form')?.scrollIntoView({ behavior: 'smooth' }), 0)
   }
 
+  const ShowMore = ({ total, count, setCount }) => {
+    if (total <= INITIAL_COUNT) return null
+    const remaining = total - count
+    return (
+      <div className="flex items-center gap-4 pt-3 mt-1 border-t border-gray-100 text-xs font-medium">
+        {remaining > 0 && (
+          <button onClick={() => setCount(count + PAGE_SIZE)} className="text-primary-700 hover:underline">
+            ▼ Show more ({remaining} more)
+          </button>
+        )}
+        {count > INITIAL_COUNT && (
+          <button onClick={() => setCount(INITIAL_COUNT)} className="text-gray-500 hover:underline">
+            ▲ Collapse
+          </button>
+        )}
+      </div>
+    )
+  }
+
   const HearingRow = ({ h }) => (
     <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div className="min-w-0">
@@ -169,7 +216,7 @@ export default function HearingCalendar() {
         <select
           value={h.status}
           onChange={(e) => changeStatus(h.id, e.target.value)}
-          className={`h-8 rounded-md border px-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary-500 ${
+          className={`h-8 rounded-md border pl-2 pr-7 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary-500 ${
             STATUS_STYLE[h.status] || 'bg-white text-gray-700 border-gray-300'
           }`}
         >
@@ -181,7 +228,7 @@ export default function HearingCalendar() {
         <button onClick={() => startEdit(h)} className="btn-secondary h-8 px-3 py-0 text-xs">
           ✏️ Edit
         </button>
-        <button onClick={() => deleteHearing(h.id)} className="btn-danger h-8 px-3 py-0 text-xs">
+        <button onClick={() => setDeleteId(h.id)} className="btn-danger h-8 px-3 py-0 text-xs">
           🗑️ Delete
         </button>
       </div>
@@ -262,7 +309,7 @@ export default function HearingCalendar() {
           </div>
           <div className="flex items-center gap-1">
             <button
-              onClick={() => { setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); setSelectedDay(null) }}
+              onClick={() => { setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); setSelectedDay(todayKey) }}
               className="px-2 py-1 rounded-lg text-xs border border-white/30 hover:bg-white/10"
             >
               Today
@@ -366,19 +413,42 @@ export default function HearingCalendar() {
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
-            {upcoming.map((h) => <HearingRow key={h.id} h={h} />)}
+            {upcoming.slice(0, upcomingCount).map((h) => <HearingRow key={h.id} h={h} />)}
           </div>
         )}
+        {!loading && <ShowMore total={upcoming.length} count={upcomingCount} setCount={setUpcomingCount} />}
       </div>
 
       {past.length > 0 && (
         <div className="card">
           <h2 className="text-lg font-semibold text-court-navy mb-2">Past Hearings ({past.length})</h2>
           <div className="divide-y divide-gray-100">
-            {past.map((h) => <HearingRow key={h.id} h={h} />)}
+            {past.slice(0, pastCount).map((h) => <HearingRow key={h.id} h={h} />)}
           </div>
+          <ShowMore total={past.length} count={pastCount} setCount={setPastCount} />
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!deleteId}
+        title="Delete this hearing?"
+        message="This hearing will be removed from your calendar."
+        pending={deleting}
+        onConfirm={deleteHearing}
+        onCancel={() => setDeleteId(null)}
+      />
+
+      <ConfirmDialog
+        open={!!conflict}
+        title="Hearing time conflict"
+        message={`${conflict} Do you still want to schedule this one?`}
+        confirmLabel="Schedule anyway"
+        cancelLabel="Change time"
+        danger={false}
+        pending={saving}
+        onConfirm={() => saveHearing(true)}
+        onCancel={() => setConflict(null)}
+      />
     </div>
   )
 }
